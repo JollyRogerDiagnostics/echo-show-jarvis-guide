@@ -323,12 +323,9 @@ Skip the Grok step and the build costs nothing beyond the hardware.
 
 ## Credits
 
-- **[TECHO5](https://github.com/HuskerMinion/techo5)** by HuskerMinion: the firmware, installer and docs this build stands on; [ATHENA page](https://github.com/HuskerMinion/techo5-athena). TECHO5 builds on [EchoLocal](https://github.com/ygelfand/echolocal).
-- **saiyaku-athena** unlock by [R0rt1z2](https://github.com/R0rt1z2) with bengris32 and FieryFlames: [XDA thread](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-show-8-2nd-gen-2021-athena.4804958/). [TWRP](https://twrp.me/) is the recovery it installs.
-- [Home Assistant](https://www.home-assistant.io/), [HAOS releases](https://github.com/home-assistant/operating-system/releases), [ESPHome integration](https://www.home-assistant.io/integrations/esphome/), [Voice control](https://www.home-assistant.io/voice_control/).
-- [Whisper add-on](https://github.com/home-assistant/addons/blob/master/whisper/DOCS.md) ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)), [Piper add-on](https://github.com/home-assistant/addons/blob/master/piper/DOCS.md) ([Piper](https://github.com/rhasspy/piper)).
-- [VirtualBox](https://www.virtualbox.org/wiki/Downloads), [Android platform tools](https://developer.android.com/tools/releases/platform-tools).
-- Grok in Home Assistant: [braytonstafford/grok_conversation](https://github.com/braytonstafford/grok_conversation), [xAI Console](https://console.x.ai), [xAI docs](https://docs.x.ai/).
+- **[TECHO5](https://github.com/HuskerMinion/techo5)** by HuskerMinion: the firmware, installer and docs this build stands on.
+- **saiyaku-athena** unlock by [R0rt1z2](https://github.com/R0rt1z2).
+- **[xAI Grok Conversation](https://github.com/braytonstafford/grok_conversation)** by braytonstafford: the Grok integration for Home Assistant.
 
 This build was done entirely by voice by a user with limited hand function; an AI assistant ran the command-line work while the user did the few physical steps (power cycles and the volume-button boot into recovery).
 
