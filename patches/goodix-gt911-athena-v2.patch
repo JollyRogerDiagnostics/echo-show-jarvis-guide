@@ -1,3 +1,4 @@
+# This patch applies to TECHO5 (https://github.com/HuskerMinion/techo5), Copyright (c) HuskerMinion, under the MIT License.
 diff --git a/tools/linux/athena/kernel/athena_defconfig b/tools/linux/athena/kernel/athena_defconfig
 index 370c55c6..ae09822b 100644
 --- a/tools/linux/athena/kernel/athena_defconfig
