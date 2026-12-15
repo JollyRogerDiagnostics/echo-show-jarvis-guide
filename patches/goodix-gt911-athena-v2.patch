@@ -1,0 +1,106 @@
+diff --git a/tools/linux/athena/kernel/athena_defconfig b/tools/linux/athena/kernel/athena_defconfig
+index 370c55c6..ae09822b 100644
+--- a/tools/linux/athena/kernel/athena_defconfig
++++ b/tools/linux/athena/kernel/athena_defconfig
+@@ -302,7 +302,7 @@ CONFIG_KEYBOARD_MTK_PMIC=y
+ CONFIG_MOUSE_ELAN_I2C=m
+ CONFIG_INPUT_TOUCHSCREEN=y
+ CONFIG_TOUCHSCREEN_ATMEL_MXT=m
+-CONFIG_TOUCHSCREEN_GOODIX=m
++CONFIG_TOUCHSCREEN_GOODIX=y
+ CONFIG_TOUCHSCREEN_GOODIX_BERLIN_SPI=m
+ CONFIG_TOUCHSCREEN_ELAN=m
+ CONFIG_TOUCHSCREEN_EDT_FT5X06=y
+diff --git a/tools/linux/athena/kernel/build.sh b/tools/linux/athena/kernel/build.sh
+index c782b72a..61995fef 100755
+--- a/tools/linux/athena/kernel/build.sh
++++ b/tools/linux/athena/kernel/build.sh
+@@ -53,7 +53,7 @@ export KBUILD_BUILD_USER=techo5 KBUILD_BUILD_HOST=athena-build
+ # 18:00 the JPEG encoder, 2026-11-29 12:00 nat, mangle and the mac match for the sign-in hotspot,
+ # 2026-12-02 12:00 BT_HIDP, UHID and HID_NINTENDO for Bluetooth game controllers, 2026-12-02 21:00
+ # USB_CONFIGFS_F_HID (#838).
+-export KBUILD_BUILD_TIMESTAMP="2026-12-02 21:00:00 UTC" KBUILD_BUILD_VERSION=1
++export KBUILD_BUILD_TIMESTAMP="2026-12-12 23:00:00 UTC" KBUILD_BUILD_VERSION=1
+ export LC_ALL=C TZ=UTC
+ 
+ mkdir -p "$WORK/cache" "$OUT"
+@@ -119,6 +119,7 @@ python3 "$P/patch-cci-sram.py" "$KTREE"
+ python3 "$P/patch-thermal-devinfo.py" "$KTREE"
+ python3 "$P/patch-camera.py" "$KTREE"
+ python3 "$P/patch-jpeg-enc-stall.py" "$KTREE"
++python3 "$P/patch-goodix-label.py" "$KTREE"
+ 
+ # 4. Configuration
+ cd "$KTREE"
+@@ -138,7 +139,7 @@ for want in 'CONFIG_SND_SOC_MT8183_ATHENA=y' 'CONFIG_SND_SOC_TAS5805M=y' 'CONFIG
+ 		'CONFIG_MTK_SENINF30=y' 'CONFIG_MTK_CAMSV=y' 'CONFIG_PHY_MTK_MIPI_CSI_0_5=y' 'CONFIG_VIDEO_OV13855=y' \
+ 		'CONFIG_DRM_PANFROST=y' 'CONFIG_PM_DEVFREQ=y' 'CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND=y' 'CONFIG_DEVFREQ_THERMAL=y' \
+ 		'CONFIG_VIDEO_MEDIATEK_JPEG=y' 'CONFIG_BT_HIDP=y' 'CONFIG_UHID=y' 'CONFIG_HID_NINTENDO=y' 'CONFIG_NINTENDO_FF=y' \
+-		'CONFIG_USB_CONFIGFS_F_HID=y'; do
++		'CONFIG_USB_CONFIGFS_F_HID=y' 'CONFIG_TOUCHSCREEN_GOODIX=y' 'CONFIG_TOUCHSCREEN_EDT_FT5X06=y'; do
+ 	grep -qxF "$want" .config || { echo "config check failed: $want" >&2; exit 1; }
+ done
+ # The Wi-Fi firewall (rootfs usr/local/sbin/techo5-firewall), the video decoder's fence
+diff --git a/tools/linux/athena/kernel/dts/mt8183-amazon-athena.dts b/tools/linux/athena/kernel/dts/mt8183-amazon-athena.dts
+index 473f2f4e..18cdb1ab 100644
+--- a/tools/linux/athena/kernel/dts/mt8183-amazon-athena.dts
++++ b/tools/linux/athena/kernel/dts/mt8183-amazon-athena.dts
+@@ -790,6 +790,8 @@
+ 		vcc-supply = <&mt6358_vmch_reg>;
+ 		touchscreen-size-x = <1280>;
+ 		touchscreen-size-y = <800>;
++		/* custom-goodix: this unit (BOE jd936x 0x35 panel) has no FocalTech; keep it off GPIO158/GPIO10 */
++		status = "disabled";
+ 	};
+ 
+ 	/*
+@@ -797,16 +799,23 @@
+ 	 * On this unit the stock gt9xx client binds at 0x5d but creates no
+ 	 * input device, so it is not fitted. Keep disabled.
+ 	 */
++	/*
++	 * custom-goodix: from Amazon's stock PVT DTB (gt9xx@5d on i2c@11011000): reg 0x5d,
++	 * int GPIO10 (irq-flags 2, falling), rst GPIO158, vdd_ana = vmch, 800x1280, swap-x2y.
++	 * Named "EP0430M09" (patch-goodix-label.py) so echod v1.6.74 opens it on athena mainline.
++	 */
+ 	touchscreen@5d {
+-		compatible = "goodix,gt911";	/* TODO: guess, stock "goodix,gt9xx" */
++		compatible = "goodix,gt911";
+ 		reg = <0x5d>;
++		label = "EP0430M09";
++		pinctrl-names = "default";
++		pinctrl-0 = <&touch_pins>;
+ 		interrupts-extended = <&pio 10 IRQ_TYPE_EDGE_FALLING>;
+ 		irq-gpios = <&pio 10 GPIO_ACTIVE_HIGH>;
+ 		reset-gpios = <&pio 158 GPIO_ACTIVE_HIGH>;
+ 		AVDD28-supply = <&mt6358_vmch_reg>;
+-		touchscreen-size-x = <800>;
+-		touchscreen-size-y = <1280>;
+-		status = "disabled";
++		/* custom-goodix v2: echod turns portrait rx into landscape y = (rawW-1-rx); the chip reads rx backwards, so screen vertical was inverted */
++		touchscreen-inverted-x;
+ 	};
+ };
+ 
+diff --git a/tools/linux/athena/kernel/patches/patch-goodix-label.py b/tools/linux/athena/kernel/patches/patch-goodix-label.py
+new file mode 100644
+index 00000000..e9c397f5
+--- /dev/null
++++ b/tools/linux/athena/kernel/patches/patch-goodix-label.py
+@@ -0,0 +1,16 @@
++#!/usr/bin/env python3
++"""goodix: take the input device name from the DT "label" property when present.
++TECHO5's echod (v1.6.74) on athena mainline only opens a touchscreen named "generic ft5x06*"
++or "EP0430M09"; units with the BOE panel carry a Goodix GT9xx instead of the FocalTech, so the
++athena DTS names it "EP0430M09" through this. Idempotent."""
++import sys
++p = sys.argv[1] + "/drivers/input/touchscreen/goodix.c"
++s = open(p).read()
++old = '\tts->input_dev->name = "Goodix Capacitive TouchScreen";\n'
++new = ('\tif (device_property_read_string(&ts->client->dev, "label", &ts->input_dev->name))\n'
++       '\t\tts->input_dev->name = "Goodix Capacitive TouchScreen";\n')
++if new in s:
++    print(p + ": already patched")
++else:
++    assert s.count(old) == 1, "anchor"
++    open(p, "w").write(s.replace(old, new)); print(p + ": patched")
